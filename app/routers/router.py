@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from . import (
-    client_router, project_router, environment_router,
+    client_router, client_backup_router, project_router, environment_router,
     repository_router, domain_router, link_router,
     service_router, command_router, note_router, tag_router
 )
@@ -10,6 +10,7 @@ from ..security import router
 api_router = APIRouter()
 
 api_router.include_router(client_router.router, tags=["clients"])
+api_router.include_router(client_backup_router.router, tags=["clients"])
 api_router.include_router(tag_router.router, tags=["tags"])
 api_router.include_router(project_router.router, tags=["projects"])
 api_router.include_router(environment_router.router, tags=["environments"])
