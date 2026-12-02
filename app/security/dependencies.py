@@ -25,9 +25,17 @@ def credentials_exception() -> HTTPException:
     )
 
 
-def _get_user_id(access_token: str) -> int:
+def require_valid_access_token(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+) -> int:
+    if credentials is None:
+        raise credentials_exception()
+
     try:
-        token_data = decode_access_token(access_token)
+        token_data = decode_access_token(credentials.credentials)
 
         if token_data.get("token_type") != "access":
             raise credentials_exception()
@@ -37,17 +45,13 @@ def _get_user_id(access_token: str) -> int:
         raise credentials_exception()
 
 
-def get_current_user(
-    db: Annotated[Session, Depends(get_db)],
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None,
-        Depends(bearer_scheme),
-    ],
-) -> User:
-    if credentials is None:
-        raise credentials_exception()
+AuthenticatedUserId = Annotated[int, Depends(require_valid_access_token)]
 
-    user_id = _get_user_id(credentials.credentials)
+
+def get_current_user(
+    user_id: AuthenticatedUserId,
+    db: Annotated[Session, Depends(get_db)],
+) -> User:
     user = user_repo.find_by_id(db, user_id)
 
     if user is None:
