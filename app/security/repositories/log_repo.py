@@ -18,15 +18,18 @@ def _filter_by_search_and_username(
     if search is not None:
         search_term = search.strip()
 
-    has_search = search_term != ""
-    if has_search or username is not None:
-        statement = statement.join(User, User.id == Log.user_id)
+    if not search_term and username is None:
+        return statement
+
+    statement = statement.outerjoin(User, User.id == Log.user_id)
+    #Devuelve el primer valor que no sea null de izquierda a derecha
+    log_username = func.coalesce(User.username, Log.username)
 
     if username is not None:
-        statement = statement.where(User.username == username)
-    if has_search:
+        statement = statement.where(log_username == username)
+    if search_term:
         pattern = f"%{search_term}%"
-        username_matches_search = User.username.ilike(pattern)
+        username_matches_search = log_username.ilike(pattern)
         log_text_matches_search = Log.search_text.ilike(pattern)
         statement = statement.where(or_(username_matches_search, log_text_matches_search))
 

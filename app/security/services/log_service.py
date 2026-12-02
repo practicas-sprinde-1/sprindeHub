@@ -14,6 +14,7 @@ from app.models.project import Project
 from app.models.repository import Repository
 from app.models.service import Service
 from app.security.models.log_model import Log, ActionType, EntityType, utc_now_db
+from app.security.models.user_model import User
 from app.security.repositories import log_repo
 from app.security.schemas.log_schema import LogPage
 
@@ -150,6 +151,9 @@ def register_log(
         affected_entity: EntityType,
 
 ) -> Log:
+    with db.no_autoflush:
+        username = db.get_one(User, user_id).username
+
     created_at = utc_now_db()
     entity_value = _get_entity_text(
         db,
@@ -165,6 +169,7 @@ def register_log(
 
     log = Log(
         user_id=user_id,
+        username=username,
         action=action,
         affected_entity=affected_entity,
         affected_entity_id=affected_entity_id,
