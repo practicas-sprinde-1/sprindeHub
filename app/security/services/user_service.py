@@ -216,6 +216,12 @@ def change_password(
             detail="Contraseña actual incorrecta",
         )
 
+    if data.new_password == data.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña nueva debe ser distinta de la actual",
+        )
+
     user.password_hash = hash_password(data.new_password)
     user_repo.save(db, user)
     return "Contraseña cambiada"
