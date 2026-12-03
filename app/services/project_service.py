@@ -128,6 +128,7 @@ def _find_or_create_client(
         cif=data.client.cif,
         phone=data.client.phone,
     )
+    client_service.validate_unique_cif(db, client, client.cif)
     client_repo.save(db, client)
     user_client_repo.save(
         db,

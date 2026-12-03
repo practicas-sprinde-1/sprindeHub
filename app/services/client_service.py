@@ -91,15 +91,12 @@ def _validate_unique_phone(
 
 
 
-def _normalize_and_validate_cif(
+def validate_unique_cif(
     db: Session,
     client: Client,
-    cif: str,
+    cif: str | None,
 ) -> None:
-    if cif == "":
-        cif = None
-
-    if cif is None:
+    if not cif:
         return
 
     existing_client = client_repo.find_by_cif(db, cif)
@@ -107,7 +104,7 @@ def _normalize_and_validate_cif(
         return
     raise HTTPException(
         status_code=status.HTTP_409_CONFLICT,
-        detail="Ya existe un cliente con ese cif",
+        detail="Ya existe un cliente con ese CIF",
     )
 
 
@@ -230,7 +227,7 @@ def create_client(
 ) -> Client:
     client = Client(name=data.name, cif=data.cif, phone=data.phone)
     _validate_unique_phone(db,client,client.phone)
-    _normalize_and_validate_cif(db,client,client.cif)
+    validate_unique_cif(db, client, client.cif)
     _validate_unique_name(db, client, client.name)
 
     return _save_client_with_log(
@@ -250,7 +247,7 @@ def update_client(
     client = get_client(db, client_id, current_user.id)
     _validate_unique_name(db, client, data.name)
     _validate_unique_phone(db, client, data.phone)
-    _normalize_and_validate_cif(db, client, data.cif)
+    validate_unique_cif(db, client, data.cif)
     _apply_client_updates(client, data)
 
     return _save_client_with_log(
