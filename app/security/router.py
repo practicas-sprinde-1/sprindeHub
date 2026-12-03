@@ -47,7 +47,10 @@ SearchQuery = Annotated[str | None, Query(min_length=1, max_length=120)]
     response_model=UserRead,
     status_code=status.HTTP_201_CREATED,
 )
-def register(db: DbSession, data: UserRegister) -> User:
+def register(
+        db: DbSession,
+        _:AdminUser,
+        data: UserRegister) -> User:
     return user_service.create_user(db, data)
 
 
