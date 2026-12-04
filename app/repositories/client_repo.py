@@ -254,7 +254,9 @@ def find_favorites_by_user(
     )
 
 
-def find_by_id(db: Session, client_id: int) -> Client | None:
+def find_by_id(db: Session, client_id: int,for_share: bool = False) -> Client | None:
+    if for_share:
+        return db.get(Client, client_id, populate_existing=True, with_for_update={"read": True})
     return db.get(Client, client_id)
 
 

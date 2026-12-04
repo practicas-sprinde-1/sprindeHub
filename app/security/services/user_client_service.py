@@ -57,23 +57,17 @@ def assign_user_to_client(
         user_id: int,
         data: UserClientAccess
 ) -> UserClient:
-    user = user_service.get_user(db, user_id)
-    client = client_service.get_client(db, data.client_id)
-
-    existing_access = user_client_repo.find_by_ids(db, user.id, client.id)
-
-    if existing_access is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"El usuario '{user.username}' ya tiene acceso al cliente '{client.name}'."
-        )
-
-    user_client = UserClient(
-        user_id=user.id,
-        client_id=client.id
-    )
-
     try:
+        user = user_service.get_user(db, user_id, for_update=True)
+        client = client_service.get_client(db, data.client_id, for_share=True)
+        existing_access = user_client_repo.find_by_ids(db, user.id, client.id, for_update=True)
+        if existing_access is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"El usuario '{user.username}' ya tiene acceso al cliente '{client.name}'."
+            )
+
+        user_client = UserClient(user_id=user.id, client_id=client.id)
         user_client_repo.save(db, user_client)
         db.commit()
         db.refresh(user_client)
@@ -88,18 +82,16 @@ def revoke_client_access(
         user_id: int,
         client_id: int
 ) -> str:
-    user = user_service.get_user(db, user_id)
-    client = client_service.get_client(db, client_id)
-
-    existing_access = user_client_repo.find_by_ids(db, user.id, client.id)
-
-    if existing_access is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"El usuario '{user.username}' no tiene acceso al cliente '{client.name}'."
-        )
-
     try:
+        user = user_service.get_user(db, user_id, for_update=True)
+        client = client_service.get_client(db, client_id, for_share=True)
+        existing_access = user_client_repo.find_by_ids(db, user.id, client.id, for_update=True)
+        if existing_access is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"El usuario '{user.username}' no tiene acceso al cliente '{client.name}'."
+            )
+
         user_client_repo.delete(db, existing_access)
         db.commit()
         return f"El usuario {user.username} ya no tiene acceso al cliente {client.name}"

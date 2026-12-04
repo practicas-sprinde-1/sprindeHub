@@ -69,6 +69,8 @@ class AdminUserUpdate(UserSelfUpdate):
     is_active: bool | None = Field(
         default=None
     )
+    add_client_ids: list[int] | None = None
+    remove_client_ids: list[int] | None = None
 
 
 class UserRead(BaseModel):

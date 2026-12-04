@@ -1,6 +1,9 @@
 from pydantic import BaseModel, Field, ConfigDict
 
 
+NOTE_CONTENT_MAX_LENGTH = 6000
+
+
 class NoteBase(BaseModel):
     description: str = Field(
         min_length=1,
@@ -10,7 +13,7 @@ class NoteBase(BaseModel):
 
     content: str = Field(
         min_length=1,
-        max_length=5000,
+        max_length=NOTE_CONTENT_MAX_LENGTH,
     )
 
 
@@ -31,7 +34,7 @@ class NoteUpdate(BaseModel):
     content: str | None = Field(
         default=None,
         min_length=1,
-        max_length=5000,
+        max_length=NOTE_CONTENT_MAX_LENGTH,
     )
 
 

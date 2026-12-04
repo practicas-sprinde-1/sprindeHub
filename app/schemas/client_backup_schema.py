@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from app.models.environment import EnvironmentType
 from app.models.repository import RepositoryType
 from app.schemas.client_schema import ClientBase
+from app.schemas.note_schema import NOTE_CONTENT_MAX_LENGTH
 from app.schemas.project_schema import (
     CommandInProjectCreate,
     DomainInProjectCreate,
@@ -81,7 +82,7 @@ class BackupCommand(CommandInProjectCreate, BackupRecord):
 
 class BackupNote(BackupRecord):
     description: str = Field(max_length=255)
-    content:  str = Field(min_length=1,max_length=5000)
+    content: str = Field(min_length=1, max_length=NOTE_CONTENT_MAX_LENGTH)
 
 
 class BackupProject(BackupRecord):

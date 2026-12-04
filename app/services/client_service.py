@@ -134,8 +134,9 @@ def get_client(
     db: Session,
     client_id: int,
     favorite_user_id: int | None = None,
+    for_share: bool = False,
 ) -> Client:
-    client = client_repo.find_by_id(db, client_id)
+    client = client_repo.find_by_id(db, client_id, for_share=for_share)
     if client is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

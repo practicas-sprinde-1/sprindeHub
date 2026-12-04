@@ -7,7 +7,7 @@ from app.schemas.command_schema import CommandRead
 from app.schemas.domain_schema import DomainRead
 from app.schemas.environment_schema import EnvironmentRead
 from app.schemas.link_schema import LinkRead
-from app.schemas.note_schema import NoteRead
+from app.schemas.note_schema import NOTE_CONTENT_MAX_LENGTH, NoteRead
 from app.schemas.repository_schema import RepositoryRead
 from app.schemas.service_schema import ServiceRead
 
@@ -199,7 +199,7 @@ class NoteInProjectCreate(BaseModel):
     )
     content: str = Field(
         min_length=1,
-        max_length=5000,
+        max_length=NOTE_CONTENT_MAX_LENGTH,
     )
 
 
