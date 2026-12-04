@@ -2,7 +2,7 @@ import jwt
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.security.models.user_model import User
+from app.security.models.user_model import RoleType, User
 from app.security.repositories import user_repo
 from app.security.schemas.user_token_schemas import (
     AccessToken,
@@ -100,14 +100,28 @@ def _apply_updates(user: User, updates: dict[str, object]) -> None:
         setattr(user, field, value)
 
 
-def get_user(db: Session, user_id: int) -> User:
-    user = user_repo.find_by_id(db, user_id)
+def _require_existing_user(user: User | None) -> User:
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Usuario no encontrado",
         )
     return user
+
+
+def get_user(db: Session, user_id: int) -> User:
+    return _require_existing_user(user_repo.find_by_id(db, user_id))
+
+
+def _require_other_active_admin(user: User, active_admin_ids: set[int]) -> None:
+    is_active_admin = user.role == RoleType.ADMIN and user.is_active
+    other_active_admin_ids = active_admin_ids.difference({user.id})
+
+    if is_active_admin and len(other_active_admin_ids) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Debe quedar al menos un administrador activo",
+        )
 
 
 def get_users_by_id_client(
@@ -183,9 +197,7 @@ def restore_user(db: Session, user_id: int) -> User:
 
 
 def inactive_user(db: Session, user_id: int) -> User:
-    user = get_user(db, user_id)
-    user.is_active = False
-    return user_repo.save(db, user)
+    return admin_update_user(db, user_id, AdminUserUpdate(is_active=False))
 
 
 def get_active_user(db: Session, user_id: int) -> User:
@@ -251,11 +263,21 @@ def admin_update_user(
         user_id: int,
         data: AdminUserUpdate,
 ) -> User:
-    user = get_user(db, user_id)
+    active_admin_ids = user_repo.find_active_admin_ids_for_update(db)
+    user = _require_existing_user(user_repo.find_by_id(db, user_id, for_update=True))
+    removes_admin_access = (
+        (data.role is not None and data.role != RoleType.ADMIN)
+        or data.is_active is False
+    )
+    if removes_admin_access:
+        _require_other_active_admin(user, active_admin_ids)
+
     _apply_updates(user, _get_validated_updates(db, data, user))
     return user_repo.save(db, user)
 
 
 def admin_delete_user(db: Session, user_id: int) -> None:
-    user = get_user(db, user_id)
-    return user_repo.delete(db, user)
+    active_admin_ids = user_repo.find_active_admin_ids_for_update(db)
+    user = _require_existing_user(user_repo.find_by_id(db, user_id, for_update=True))
+    _require_other_active_admin(user, active_admin_ids)
+    user_repo.delete(db, user)
