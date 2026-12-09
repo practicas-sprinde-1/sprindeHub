@@ -1,4 +1,6 @@
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.models.environment import EnvironmentType
 from app.models.repository import RepositoryType
@@ -11,6 +13,12 @@ from app.schemas.note_schema import NOTE_CONTENT_MAX_LENGTH, NoteRead
 from app.schemas.repository_schema import RepositoryRead
 from app.schemas.service_schema import ServiceRead
 from app.utils.url_types import HttpUrlString
+
+
+ProjectName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
+]
 
 
 class ProjectBase(BaseModel):
@@ -28,15 +36,11 @@ class ProjectBase(BaseModel):
 
 
 class ProjectCreate(ProjectBase):
-    pass
+    name: ProjectName
 
 
 class ProjectUpdate(BaseModel):
-    name: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=120
-    )
+    name: ProjectName | None = None
 
     description: str | None = Field(
         default=None,
@@ -188,7 +192,7 @@ class NoteInProjectCreate(BaseModel):
     )
 
 
-class ProjectFullCreate(ProjectBase):
+class ProjectFullCreate(ProjectCreate):
     is_active: bool = True
 
     client_id: int | None = None

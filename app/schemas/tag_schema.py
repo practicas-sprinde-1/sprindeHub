@@ -2,7 +2,7 @@ import re
 from ipaddress import ip_address
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 
 def validate_mac(value: str) -> str:
@@ -22,6 +22,10 @@ def validate_ip(value: str) -> str:
 
 MacAddress = Annotated[str, Field(max_length=255), AfterValidator(validate_mac)]
 IpAddress = Annotated[str, Field(max_length=255), AfterValidator(validate_ip)]
+TagType = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
+]
 
 
 class TagBase(BaseModel):
@@ -34,12 +38,13 @@ class TagBase(BaseModel):
 
 
 class TagCreate(TagBase):
+    tag_type: TagType
     mac: MacAddress | None = None
     ip: IpAddress | None = None
 
 
 class TagUpdate(BaseModel):
-    tag_type: str | None = Field(default=None, min_length=1, max_length=50)
+    tag_type: TagType | None = None
     brand: str | None = Field(default=None, min_length=1, max_length=50)
     model: str | None = Field(default=None, min_length=1, max_length=100)
     mac: MacAddress | None = None

@@ -1,4 +1,12 @@
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+
+ClientName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
+]
 
 
 class ClientBase(BaseModel):
@@ -19,15 +27,11 @@ class ClientBase(BaseModel):
 
 
 class ClientCreate(ClientBase):
-    pass
+    name: ClientName
 
 
 class ClientUpdate(BaseModel):
-    name: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=120
-    )
+    name: ClientName | None = None
 
     cif: str | None = Field(
         default=None,
