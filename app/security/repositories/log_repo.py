@@ -5,31 +5,27 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
 
 from app.security.models.log_model import ActionType, EntityType, Log
-from app.security.models.user_model import User
 from app.security.schemas.log_schema import LogPage, LogRead
 
 
-def _filter_by_search_and_username(
+def _username_for_exact_match(db: Session):
+    dialect = db.get_bind().dialect
+    if dialect.name == "mariadb" or getattr(dialect, "is_mariadb", False):
+        return Log.username.collate("utf8mb4_nopad_bin")
+    if dialect.name == "mysql":
+        # Esta intercalación distingue tildes, mayúsculas y espacios finales.
+        return Log.username.collate("utf8mb4_0900_bin")
+    return Log.username
+
+
+def _filter_by_search(
         statement: Select,
         search: str | None,
-        username: str | None = None,
 ) -> Select:
-    search_term = ""
-    if search is not None:
-        search_term = search.strip()
-
-    if not search_term and username is None:
-        return statement
-
-    statement = statement.outerjoin(User, User.id == Log.user_id)
-    #Devuelve el primer valor que no sea null de izquierda a derecha
-    log_username = func.coalesce(User.username, Log.username)
-
-    if username is not None:
-        statement = statement.where(log_username == username)
+    search_term = search.strip() if search is not None else ""
     if search_term:
         pattern = f"%{search_term}%"
-        username_matches_search = log_username.ilike(pattern)
+        username_matches_search = Log.username.ilike(pattern)
         log_text_matches_search = Log.search_text.ilike(pattern)
         statement = statement.where(or_(username_matches_search, log_text_matches_search))
 
@@ -42,7 +38,7 @@ def find_all_list(
         limit: int = 20,
         search: str | None = None,
 ) -> list[Log]:
-    statement = _filter_by_search_and_username(select(Log), search)
+    statement = _filter_by_search(select(Log), search)
     statement = (
         statement
         .order_by(Log.created_at.desc())
@@ -53,7 +49,19 @@ def find_all_list(
     return list(db.scalars(statement).all())
 
 
+def find_actor_usernames(db: Session) -> list[str]:
+    username = _username_for_exact_match(db)
+    statement = (
+        select(username)
+        .where(username != "")
+        .distinct()
+        .order_by(username)
+    )
+    return list(db.scalars(statement).all())
+
+
 def _apply_list_filters(
+        db: Session,
         statement: Select,
         start_date: date | None,
         end_before: date | None,
@@ -70,8 +78,10 @@ def _apply_list_filters(
         statement = statement.where(Log.action == action)
     if affected_entity is not None:
         statement = statement.where(Log.affected_entity == affected_entity)
+    if username is not None:
+        statement = statement.where(_username_for_exact_match(db) == username)
 
-    return _filter_by_search_and_username(statement, search, username=username)
+    return _filter_by_search(statement, search)
 
 
 def _find_all(
@@ -87,6 +97,7 @@ def _find_all(
 ) -> LogPage:
     total_statement = select(func.count(Log.id))
     total_statement = _apply_list_filters(
+        db,
         total_statement,
         start_date=start_date,
         end_before=end_before,
@@ -101,6 +112,7 @@ def _find_all(
     if offset < total:
         statement = select(Log)
         statement = _apply_list_filters(
+            db,
             statement,
             start_date=start_date,
             end_before=end_before,

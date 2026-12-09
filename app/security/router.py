@@ -301,6 +301,15 @@ def get_logs_page(
 
 
 @router_admin.get(
+    "/logs/authors",
+    response_model=list[str],
+    status_code=status.HTTP_200_OK,
+)
+def get_log_authors(db: DbSession, _: AdminUser) -> list[str]:
+    return log_service.get_log_authors(db)
+
+
+@router_admin.get(
     "/logs/{log_id}",
     response_model=LogRead,
     status_code=status.HTTP_200_OK,

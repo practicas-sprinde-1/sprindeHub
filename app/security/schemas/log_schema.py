@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, BeforeValidator, ConfigDict, Field
 
 from app.security.models.log_model import EntityType, ActionType
 
@@ -21,6 +21,9 @@ LogDate = Annotated[date, BeforeValidator(_parse_log_date)]
 class LogRead(BaseModel):
     id: int
     user_id: int
+    actor_username: str | None = Field(
+        validation_alias=AliasChoices("actor_username", "username"),
+    )
     action: ActionType
     affected_entity: EntityType
     affected_entity_id: int

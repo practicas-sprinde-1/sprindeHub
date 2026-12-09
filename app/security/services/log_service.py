@@ -88,6 +88,10 @@ def get_logs(
     return log_repo.find_all_list(db, offset, limit, search)
 
 
+def get_log_authors(db: Session) -> list[str]:
+    return log_repo.find_actor_usernames(db)
+
+
 def get_logs_page(
         db: Session,
         *,
