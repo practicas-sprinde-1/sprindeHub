@@ -1,32 +1,24 @@
 from pydantic import BaseModel, Field, ConfigDict
 
 from app.models.repository import RepositoryType
+from app.utils.url_types import HttpUrlString
 
 
 class RepositoryBase(BaseModel):
     type: RepositoryType
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://"
-    )
+    url: str
     project_id: int = Field(gt=0)
 
 
 class RepositoryCreate(RepositoryBase):
-    pass
+    url: HttpUrlString
 
 
 class RepositoryUpdate(BaseModel):
     type: RepositoryType | None = Field(
         default=None
     )
-    url: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://"
-    )
+    url: HttpUrlString = Field(default=None)
     project_id: int | None = Field(
         default=None,
         gt=0

@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
@@ -22,6 +22,9 @@ CSV_BACKUP_SCHEMA_VERSION = 1
 BackupFormat = Literal["json", "csv"]
 
 BackupIdentifier = StrictInt
+
+# Mantiene la compatibilidad con las URLs de las copias existentes.
+BackupUrl = Annotated[str, Field(min_length=1, max_length=255, pattern=r"^https?://")]
 
 
 PROJECT_RESOURCE_COLLECTIONS = {
@@ -58,18 +61,20 @@ class BackupTag(BackupRecord):
 
 class BackupEnvironment(EnvironmentInProjectCreate, BackupRecord):
     type: EnvironmentType = Field(strict=False)
+    url: BackupUrl
 
 
 class BackupRepository(RepositoryInProjectCreate, BackupRecord):
     type: RepositoryType = Field(strict=False)
+    url: BackupUrl
 
 
 class BackupDomain(DomainInProjectCreate, BackupRecord):
-    pass
+    url: BackupUrl
 
 
 class BackupLink(LinkInProjectCreate, BackupRecord):
-    pass
+    url: BackupUrl
 
 
 class BackupService(ServiceInProjectCreate, BackupRecord):

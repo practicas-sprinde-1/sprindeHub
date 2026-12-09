@@ -10,6 +10,7 @@ from app.schemas.link_schema import LinkRead
 from app.schemas.note_schema import NOTE_CONTENT_MAX_LENGTH, NoteRead
 from app.schemas.repository_schema import RepositoryRead
 from app.schemas.service_schema import ServiceRead
+from app.utils.url_types import HttpUrlString
 
 
 class ProjectBase(BaseModel):
@@ -138,20 +139,12 @@ class ProjectDetailRead(ProjectRead):
 
 class EnvironmentInProjectCreate(BaseModel):
     type: EnvironmentType
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://",
-    )
+    url: HttpUrlString
 
 
 class RepositoryInProjectCreate(BaseModel):
     type: RepositoryType
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://",
-    )
+    url: HttpUrlString
 
 
 class ServiceInProjectCreate(BaseModel):
@@ -162,11 +155,7 @@ class ServiceInProjectCreate(BaseModel):
 
 
 class DomainInProjectCreate(BaseModel):
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://",
-    )
+    url: HttpUrlString
 
 
 class CommandInProjectCreate(BaseModel):
@@ -185,11 +174,7 @@ class LinkInProjectCreate(BaseModel):
         min_length=1,
         max_length=255,
     )
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://",
-    )
+    url: HttpUrlString
 
 
 class NoteInProjectCreate(BaseModel):

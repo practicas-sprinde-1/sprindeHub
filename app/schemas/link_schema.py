@@ -1,12 +1,10 @@
 from pydantic import BaseModel, Field, ConfigDict
 
+from app.utils.url_types import HttpUrlString
+
 
 class LinkBase(BaseModel):
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://"
-    )
+    url: str
     project_id: int = Field(gt=0)
 
     title: str = Field(
@@ -16,16 +14,11 @@ class LinkBase(BaseModel):
 
 
 class LinkCreate(LinkBase):
-    pass
+    url: HttpUrlString
 
 
 class LinkUpdate(BaseModel):
-    url: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://"
-    )
+    url: HttpUrlString = Field(default=None)
     project_id: int | None = Field(
         default=None,
         gt=0
