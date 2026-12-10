@@ -1,7 +1,12 @@
+from typing import Annotated
+
 from pydantic import BaseModel, Field, ConfigDict
+
+from app.utils.text_types import NonBlankText
 
 
 NOTE_CONTENT_MAX_LENGTH = 6000
+NoteContent = Annotated[NonBlankText, Field(min_length=1, max_length=NOTE_CONTENT_MAX_LENGTH)]
 
 
 class NoteBase(BaseModel):
@@ -18,7 +23,7 @@ class NoteBase(BaseModel):
 
 
 class NoteCreate(NoteBase):
-    pass
+    content: NoteContent
 
 
 class NoteUpdate(BaseModel):
@@ -31,11 +36,7 @@ class NoteUpdate(BaseModel):
         default=None,
         gt=0
     )
-    content: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=NOTE_CONTENT_MAX_LENGTH,
-    )
+    content: NoteContent | None = None
 
 
 class NoteRead(NoteBase):

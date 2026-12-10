@@ -1,4 +1,11 @@
+from typing import Annotated
+
 from pydantic import BaseModel, Field, ConfigDict
+
+from app.utils.text_types import NonBlankText
+
+
+ServiceName = Annotated[NonBlankText, Field(min_length=1, max_length=255)]
 
 
 class ServiceBase(BaseModel):
@@ -10,15 +17,11 @@ class ServiceBase(BaseModel):
 
 
 class ServiceCreate(ServiceBase):
-    pass
+    name: ServiceName
 
 
 class ServiceUpdate(BaseModel):
-    name: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=255,
-    )
+    name: ServiceName | None = None
     project_id: int | None = Field(
         default=None,
         gt=0

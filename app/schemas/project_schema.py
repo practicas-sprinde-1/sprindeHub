@@ -9,9 +9,9 @@ from app.schemas.command_schema import CommandRead
 from app.schemas.domain_schema import DomainRead
 from app.schemas.environment_schema import EnvironmentRead
 from app.schemas.link_schema import LinkRead
-from app.schemas.note_schema import NOTE_CONTENT_MAX_LENGTH, NoteRead
+from app.schemas.note_schema import NoteContent, NoteRead
 from app.schemas.repository_schema import RepositoryRead
-from app.schemas.service_schema import ServiceRead
+from app.schemas.service_schema import ServiceName, ServiceRead
 from app.utils.url_types import HttpUrlString
 
 
@@ -152,10 +152,7 @@ class RepositoryInProjectCreate(BaseModel):
 
 
 class ServiceInProjectCreate(BaseModel):
-    name: str = Field(
-        min_length=1,
-        max_length=255,
-    )
+    name: ServiceName
 
 
 class DomainInProjectCreate(BaseModel):
@@ -186,10 +183,7 @@ class NoteInProjectCreate(BaseModel):
         min_length=1,
         max_length=255,
     )
-    content: str = Field(
-        min_length=1,
-        max_length=NOTE_CONTENT_MAX_LENGTH,
-    )
+    content: NoteContent
 
 
 class ProjectFullCreate(ProjectCreate):

@@ -4,6 +4,8 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
+from app.utils.text_types import NonBlankText
+
 
 def validate_mac(value: str) -> str:
     if not re.fullmatch(r"[0-9a-fA-F]{2}([:-])(?:[0-9a-fA-F]{2}\1){4}[0-9a-fA-F]{2}", value):
@@ -26,6 +28,7 @@ TagType = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
 ]
+TagBrand = Annotated[NonBlankText, Field(min_length=1, max_length=50)]
 
 
 class TagBase(BaseModel):
@@ -39,13 +42,14 @@ class TagBase(BaseModel):
 
 class TagCreate(TagBase):
     tag_type: TagType
+    brand: TagBrand
     mac: MacAddress | None = None
     ip: IpAddress | None = None
 
 
 class TagUpdate(BaseModel):
     tag_type: TagType | None = None
-    brand: str | None = Field(default=None, min_length=1, max_length=50)
+    brand: TagBrand | None = None
     model: str | None = Field(default=None, min_length=1, max_length=100)
     mac: MacAddress | None = None
     ip: IpAddress | None = None

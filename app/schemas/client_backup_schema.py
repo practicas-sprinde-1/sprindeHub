@@ -12,7 +12,6 @@ from app.schemas.project_schema import (
     EnvironmentInProjectCreate,
     LinkInProjectCreate,
     RepositoryInProjectCreate,
-    ServiceInProjectCreate,
 )
 
 #Versiones para cambios futuros
@@ -77,8 +76,8 @@ class BackupLink(LinkInProjectCreate, BackupRecord):
     url: BackupUrl
 
 
-class BackupService(ServiceInProjectCreate, BackupRecord):
-    pass
+class BackupService(BackupRecord):
+    name: str = Field(min_length=1, max_length=255)
 
 
 class BackupCommand(CommandInProjectCreate, BackupRecord):

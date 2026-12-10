@@ -2,11 +2,14 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.utils.text_types import NonBlankText
+
 
 ClientName = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
 ]
+ClientPhone = Annotated[NonBlankText, Field(min_length=1, max_length=120)]
 
 
 class ClientBase(BaseModel):
@@ -28,6 +31,7 @@ class ClientBase(BaseModel):
 
 class ClientCreate(ClientBase):
     name: ClientName
+    phone: ClientPhone
 
 
 class ClientUpdate(BaseModel):
@@ -38,11 +42,7 @@ class ClientUpdate(BaseModel):
         max_length=120
     )
 
-    phone: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=120
-    )
+    phone: ClientPhone | None = None
 
 
 class ClientRead(ClientBase):
