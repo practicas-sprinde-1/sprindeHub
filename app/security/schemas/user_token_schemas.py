@@ -7,7 +7,7 @@ from app.security.models.user_model import RoleType
 
 Username = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=64),
 ]
 
 
