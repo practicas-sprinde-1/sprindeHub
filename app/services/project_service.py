@@ -1,7 +1,6 @@
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models.client import Client
 from app.models.command import Command
 from app.models.domain import Domain
 from app.models.environment import Environment
@@ -12,7 +11,6 @@ from app.models.repository import Repository
 from app.models.service import Service
 from app.models.user_favorite_project_model import UserFavoriteProject
 from app.repositories import (
-    client_repo,
     command_repo,
     domain_repo,
     environment_repo,
@@ -123,24 +121,10 @@ def _find_or_create_client(
     if data.client is None:
         return None
 
-    client = Client(
-        name=data.client.name,
-        cif=data.client.cif,
-        phone=data.client.phone,
-    )
-    client_service.validate_unique_cif(db, client, client.cif)
-    client_repo.save(db, client)
+    client = client_service.create_client_in_transaction(db, data.client, current_user.id)
     user_client_repo.save(
         db,
         UserClient(user_id=current_user.id, client_id=client.id),
-    )
-
-    log_service.register_log(
-        db=db,
-        user_id=current_user.id,
-        action=ActionType.CREATE,
-        affected_entity=EntityType.CLIENT,
-        affected_entity_id=client.id,
     )
     return client.id
 
