@@ -5,11 +5,11 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.models.environment import EnvironmentType
 from app.models.repository import RepositoryType
 from app.schemas.client_schema import ClientRead, ClientCreate
-from app.schemas.command_schema import CommandRead
+from app.schemas.command_schema import CommandRead, CommandText
 from app.schemas.domain_schema import DomainRead
 from app.schemas.environment_schema import EnvironmentRead
-from app.schemas.link_schema import LinkRead
-from app.schemas.note_schema import NoteContent, NoteRead
+from app.schemas.link_schema import LinkRead, LinkTitle
+from app.schemas.note_schema import NoteContent, NoteDescription, NoteRead
 from app.schemas.repository_schema import RepositoryRead
 from app.schemas.service_schema import ServiceName, ServiceRead
 from app.utils.url_types import HttpUrlString
@@ -160,29 +160,17 @@ class DomainInProjectCreate(BaseModel):
 
 
 class CommandInProjectCreate(BaseModel):
-    name: str = Field(
-        min_length=1,
-        max_length=255,
-    )
-    instruction: str = Field(
-        min_length=1,
-        max_length=255,
-    )
+    name: CommandText
+    instruction: CommandText
 
 
 class LinkInProjectCreate(BaseModel):
-    title: str = Field(
-        min_length=1,
-        max_length=255,
-    )
+    title: LinkTitle
     url: HttpUrlString
 
 
 class NoteInProjectCreate(BaseModel):
-    description: str = Field(
-        min_length=1,
-        max_length=255,
-    )
+    description: NoteDescription
     content: NoteContent
 
 

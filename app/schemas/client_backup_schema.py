@@ -7,10 +7,8 @@ from app.models.repository import RepositoryType
 from app.schemas.client_schema import ClientBase
 from app.schemas.note_schema import NOTE_CONTENT_MAX_LENGTH
 from app.schemas.project_schema import (
-    CommandInProjectCreate,
     DomainInProjectCreate,
     EnvironmentInProjectCreate,
-    LinkInProjectCreate,
     RepositoryInProjectCreate,
 )
 
@@ -72,7 +70,8 @@ class BackupDomain(DomainInProjectCreate, BackupRecord):
     url: BackupUrl
 
 
-class BackupLink(LinkInProjectCreate, BackupRecord):
+class BackupLink(BackupRecord):
+    title: str = Field(min_length=1, max_length=255)
     url: BackupUrl
 
 
@@ -80,8 +79,9 @@ class BackupService(BackupRecord):
     name: str = Field(min_length=1, max_length=255)
 
 
-class BackupCommand(CommandInProjectCreate, BackupRecord):
-    pass
+class BackupCommand(BackupRecord):
+    name: str = Field(min_length=1, max_length=255)
+    instruction: str = Field(min_length=1, max_length=255)
 
 
 class BackupNote(BackupRecord):

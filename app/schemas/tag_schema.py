@@ -29,6 +29,7 @@ TagType = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
 ]
 TagBrand = Annotated[NonBlankText, Field(min_length=1, max_length=50)]
+TagModel = Annotated[NonBlankText, Field(min_length=1, max_length=100)]
 
 
 class TagBase(BaseModel):
@@ -43,6 +44,7 @@ class TagBase(BaseModel):
 class TagCreate(TagBase):
     tag_type: TagType
     brand: TagBrand
+    model: TagModel
     mac: MacAddress | None = None
     ip: IpAddress | None = None
 
@@ -50,7 +52,7 @@ class TagCreate(TagBase):
 class TagUpdate(BaseModel):
     tag_type: TagType | None = None
     brand: TagBrand | None = None
-    model: str | None = Field(default=None, min_length=1, max_length=100)
+    model: TagModel | None = None
     mac: MacAddress | None = None
     ip: IpAddress | None = None
 

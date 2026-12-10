@@ -6,6 +6,7 @@ from app.utils.text_types import NonBlankText
 
 
 NOTE_CONTENT_MAX_LENGTH = 6000
+NoteDescription = Annotated[NonBlankText, Field(min_length=1, max_length=255)]
 NoteContent = Annotated[NonBlankText, Field(min_length=1, max_length=NOTE_CONTENT_MAX_LENGTH)]
 
 
@@ -23,15 +24,12 @@ class NoteBase(BaseModel):
 
 
 class NoteCreate(NoteBase):
+    description: NoteDescription
     content: NoteContent
 
 
 class NoteUpdate(BaseModel):
-    description: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=255,
-    )
+    description: NoteDescription | None = None
     project_id: int | None = Field(
         default=None,
         gt=0
