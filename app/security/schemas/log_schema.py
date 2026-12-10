@@ -31,8 +31,12 @@ class LogRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class LogPageItem(LogRead):
+    entity_exists: bool
+
+
 class LogPage(BaseModel):
-    items: list[LogRead]
+    items: list[LogPageItem]
     total: int = Field(ge=0)
     offset: int = Field(ge=0)
     limit: int = Field(ge=1)

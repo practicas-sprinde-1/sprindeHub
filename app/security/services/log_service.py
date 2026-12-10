@@ -3,58 +3,10 @@ from datetime import date, datetime, timedelta
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models.client import Client
-from app.models.tag import Tag
-from app.models.command import Command
-from app.models.domain import Domain
-from app.models.environment import Environment
-from app.models.link import Link
-from app.models.note import Note
-from app.models.project import Project
-from app.models.repository import Repository
-from app.models.service import Service
 from app.security.models.log_model import Log, ActionType, EntityType, utc_now_db
 from app.security.models.user_model import User
 from app.security.repositories import log_repo
 from app.security.schemas.log_schema import LogPage
-
-
-ENTITY_TEXT_VALUE = {
-    EntityType.CLIENT: (Client, "name"),
-    EntityType.TAG: (Tag, ("tag_type", "brand", "model", "mac", "ip")),
-    EntityType.COMMAND: (Command, "name"),
-    EntityType.DOMAIN: (Domain, "url"),
-    EntityType.ENVIRONMENT: (Environment, "url"),
-    EntityType.LINK: (Link, "title"),
-    EntityType.NOTE: (Note, "description"),
-    EntityType.PROJECT: (Project, "name"),
-    EntityType.REPOSITORY: (Repository, "url"),
-    EntityType.SERVICE: (Service, "name"),
-}
-
-
-def _get_entity_text(
-        db: Session,
-        entity_id: int,
-        entity_type: EntityType,
-) -> object:
-    #Desempaqueta la tupla del diccionario, entity_model = entidad y field_name = atributo
-    entity_model, field_names = ENTITY_TEXT_VALUE[entity_type]
-
-    #Evita que se borre la entidad sin antes haber guardado su valor
-    with db.no_autoflush:
-        entity = db.get(entity_model, entity_id)
-
-    if entity is None:
-        return ""
-    #Usa "" para evitar que salte error en caso de poner un campo/atributo que no existe y devuelva "".
-    if isinstance(field_names, tuple):
-        return " ".join(
-            str(value) for field in field_names
-            if (value := getattr(entity, field, None)) is not None
-        )
-    return getattr(entity, field_names, "")
-
 
 
 def _format_for_search(
@@ -159,7 +111,7 @@ def register_log(
         username = db.get_one(User, user_id).username
 
     created_at = utc_now_db()
-    entity_value = _get_entity_text(
+    entity_value = log_repo.find_entity_text(
         db,
         affected_entity_id,
         affected_entity,

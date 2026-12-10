@@ -1,11 +1,53 @@
+from collections import defaultdict
 from datetime import date
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
 
+from app.models.client import Client
+from app.models.command import Command
+from app.models.domain import Domain
+from app.models.environment import Environment
+from app.models.link import Link
+from app.models.note import Note
+from app.models.project import Project
+from app.models.repository import Repository
+from app.models.service import Service
+from app.models.tag import Tag
 from app.security.models.log_model import ActionType, EntityType, Log
-from app.security.schemas.log_schema import LogPage, LogRead
+from app.security.schemas.log_schema import LogPage, LogPageItem, LogRead
+
+
+_ENTITY_TEXT_VALUE = {
+    EntityType.CLIENT: (Client, "name"),
+    EntityType.TAG: (Tag, ("tag_type", "brand", "model", "mac", "ip")),
+    EntityType.COMMAND: (Command, "name"),
+    EntityType.DOMAIN: (Domain, "url"),
+    EntityType.ENVIRONMENT: (Environment, "url"),
+    EntityType.LINK: (Link, "title"),
+    EntityType.NOTE: (Note, "description"),
+    EntityType.PROJECT: (Project, "name"),
+    EntityType.REPOSITORY: (Repository, "url"),
+    EntityType.SERVICE: (Service, "name"),
+}
+
+
+def find_entity_text(db: Session, entity_id: int, entity_type: EntityType) -> object:
+    entity_model, field_names = _ENTITY_TEXT_VALUE[entity_type]
+
+    # Conserva el texto de la entidad antes de que se ejecute un borrado pendiente.
+    with db.no_autoflush:
+        entity = db.get(entity_model, entity_id)
+
+    if entity is None:
+        return ""
+    if isinstance(field_names, tuple):
+        return " ".join(
+            str(value) for field in field_names
+            if (value := getattr(entity, field, None)) is not None
+        )
+    return getattr(entity, field_names, "")
 
 
 def _username_for_exact_match(db: Session):
@@ -84,6 +126,20 @@ def _apply_list_filters(
     return _filter_by_search(statement, search)
 
 
+def _find_existing_entity_ids(db: Session, logs: list[Log]) -> dict[EntityType, set[int]]:
+    ids_by_type: dict[EntityType, set[int]] = defaultdict(set)
+    for log in logs:
+        ids_by_type[log.affected_entity].add(log.affected_entity_id)
+
+    existing_ids_by_type = {}
+    for entity_type, entity_ids in ids_by_type.items():
+        entity_model, _ = _ENTITY_TEXT_VALUE[entity_type]
+        statement = select(entity_model.id).where(entity_model.id.in_(entity_ids))
+        existing_ids_by_type[entity_type] = set(db.scalars(statement))
+
+    return existing_ids_by_type
+
+
 def _find_all(
         db: Session,
         offset: int,
@@ -126,10 +182,14 @@ def _find_all(
         statement = statement.limit(limit)
         logs = list(db.scalars(statement).all())
 
+    existing_ids_by_type = _find_existing_entity_ids(db, logs)
     items = []
     for log in logs:
-        item = LogRead.model_validate(log)
-        items.append(item)
+        log_read = LogRead.model_validate(log)
+        items.append(LogPageItem(
+            **log_read.model_dump(),
+            entity_exists=log.affected_entity_id in existing_ids_by_type[log.affected_entity],
+        ))
 
     return LogPage(items=items, total=total, offset=offset, limit=limit)
 
