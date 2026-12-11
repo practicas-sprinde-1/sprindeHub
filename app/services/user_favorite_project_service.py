@@ -5,6 +5,7 @@ from app.models.user_favorite_project_model import UserFavoriteProject
 from app.repositories import user_favorite_project_repo, project_repo
 from app.schemas.project_schema import PaginatedProjectTableRead
 from app.schemas.user_favorite_project_schema import UserFavoriteProjectAccess
+from app.security.models.user_model import RoleType, User
 from app.security.services import user_service
 from app.services import project_service
 
@@ -24,12 +25,22 @@ def get_user_favorite_projects(
     return user_favorite_project_repo.find_all(db, offset, limit)
 
 
-def get_user_favorite_projects_by_user_id(
-        db: Session, user_id: int, offset: int, limit: int,search:str
+def get_favorite_projects_for_user(
+    db: Session,
+    current_user: User,
+    offset: int,
+    limit: int,
+    search: str | None,
 ) -> PaginatedProjectTableRead:
-    user_service.get_user(db, user_id)
+    access_user_id = None if current_user.role == RoleType.ADMIN else current_user.id
     return project_repo.find_all(
-        db, offset, limit,search, favorite_user_id=user_id, only_favorites=True
+        db,
+        offset,
+        limit,
+        search,
+        favorite_user_id=current_user.id,
+        only_favorites=True,
+        access_user_id=access_user_id,
     )
 
 

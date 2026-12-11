@@ -239,15 +239,17 @@ def find_all_archived_by_user(
 def find_favorites_by_user(
         db: Session,
         user_id: int,
+        access_user_id: int | None,
         offset: int = 0,
         limit: int = 20,
-        search:str=None,
+        search: str | None = None,
 ) -> PaginatedClientRead:
     return _find_all(
         db,
         is_active=None,
         offset=offset,
         limit=limit,
+        user_id=access_user_id,
         search=search,
         favorite_user_id=user_id,
         only_favorites=True,
