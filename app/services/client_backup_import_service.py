@@ -31,6 +31,8 @@ def _read_backup(content: bytes, backup_format: BackupFormat) -> ClientBackup:
         status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
         if error.code == "invalid_syntax":
             status_code = status.HTTP_400_BAD_REQUEST
+        elif error.code == "conflict":
+            status_code = status.HTTP_409_CONFLICT
 
         detail = BackupImportError(code=error.code, message=str(error), location=error.location)
         response_detail = detail.model_dump(exclude_none=True)
@@ -102,18 +104,20 @@ def _check_unique_fields(
         raise _conflict("Otro cliente ya usa este valor.", location=f"client.{conflicting_field}")
 
     for field_name in ("mac", "ip"):
-        identifier_values = []
-        for tag in backup.tags:
-            identifier = getattr(tag, field_name)
-            if identifier is not None:
-                identifier_values.append(identifier)
+        indices = {}
+        for index, tag in enumerate(backup.tags):
+            address = getattr(tag, field_name)
+            if address is not None:
+                indices[address] = index
 
-        if len(identifier_values) != len(set(identifier_values)):
-            raise _conflict("Hay dispositivos con el mismo valor en la copia.", location=f"tags.{field_name}")
-        if client_backup_repo.tag_identifier_is_used(
-                database_session, field_name, identifier_values, destination_client_id
-        ):
-            raise _conflict("Un dispositivo de otro cliente ya usa este valor.", location=f"tags.{field_name}")
+        conflict_index = client_backup_repo.find_tag_conflict(
+            database_session, field_name, indices, destination_client_id
+        )
+        if conflict_index is not None:
+            raise _conflict(
+                "Un dispositivo de otro cliente ya usa este valor.",
+                location=f"tags.{conflict_index}.{field_name}",
+            )
 
 
 def _check_existing_project_confirmations(
@@ -161,31 +165,19 @@ def _lock_matching_projects(
         destination_client_id: int | None,
         confirmed_project_ids: frozenset[int],
 ) -> dict[str, Project]:
-    project_names = set()
-
-    for backup_project in backup.projects:
-        project_name = backup_project.name
-
-        if project_name in project_names:
-            raise _conflict(
-                "Hay proyectos con el mismo nombre en la copia.",
-                location="projects",
-            )
-
-        project_names.add(project_name)
-
-    has_confirmations = len(confirmed_project_ids) > 0
-    is_admin = current_user.role == RoleType.ADMIN
-
-    if has_confirmations and not is_admin:
+    if confirmed_project_ids and current_user.role != RoleType.ADMIN:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             "Solo un administrador puede confirmar vinculaciones.",
         )
 
+    project_indices = {}
+    for index, project in enumerate(backup.projects):
+        project_indices[project.name] = index
+
     existing_projects = client_backup_repo.lock_projects_by_name(
         database_session,
-        project_names,
+        set(project_indices),
     )
 
     matching_projects: dict[str, Project] = {}
@@ -194,21 +186,19 @@ def _lock_matching_projects(
     for project in existing_projects:
         project_name = project.name
 
-        if project_name not in project_names:
+        if project_name not in project_indices:
             raise _conflict(
                 "Ya existe un proyecto con una variante de ese nombre.",
                 location="projects",
             )
 
-        project_has_client: bool = project.client_id is not None
-
-        if project.client_id is not None and not project.client_id == destination_client_id:
+        if project.client_id is not None and project.client_id != destination_client_id:
             raise _conflict(
                 "Un proyecto de la copia pertenece a otro cliente.",
-                location="projects",
+                location=f"projects.{project_indices[project_name]}.name",
             )
 
-        if not project_has_client:
+        if project.client_id is None:
             unassigned_project = UnassignedBackupProject(
                 id=project.id,
                 name=project_name,
@@ -515,10 +505,10 @@ def import_client_backup(
     except IntegrityError as error:
         database_session.rollback()
         raise _conflict(
-        "Los datos de la copia incumplen una restricción de la base de datos. Revisa la copia."
+            "Los datos de la copia incumplen una restricción de la base de datos. Revisa la copia."
         ) from error
     except Exception:
-            database_session.rollback()
-            raise
+        database_session.rollback()
+        raise
 
     return result

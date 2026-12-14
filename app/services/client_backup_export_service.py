@@ -14,23 +14,17 @@ def export_client_backup(
 ) -> bytes:
     try:
         backup = client_backup_repo.find_by_client_id(database_session, client_id)
+        if backup is not None:
+            client_backup_format.check_unique_identifiers(backup)
+    except client_backup_format.BackupFormatError as error:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail={"message": str(error), "location": error.location, "locations": [error.location]},
+        ) from error
     except ValidationError as error:
-        validation_errors = error.errors(
-            include_input=True,
-            include_context=True,
-            include_url=False,
-        )
-        locations: list[str] = []
-
-        for validation_error in validation_errors:
-            error_path = validation_error["loc"]
-            location_parts: list[str] = []
-
-            for part in error_path:
-                part_as_text = str(part)
-                location_parts.append(part_as_text)
-
-            location = ".".join(location_parts)
+        locations = []
+        for validation_error in error.errors(include_input=False, include_context=False, include_url=False):
+            location = client_backup_format.validation_location(validation_error["loc"])
             locations.append(location)
 
         raise HTTPException(

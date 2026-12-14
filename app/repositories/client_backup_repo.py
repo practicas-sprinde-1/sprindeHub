@@ -151,30 +151,34 @@ def lock_projects_by_name(database_session: Session, project_names: set[str]) ->
     return list(database_session.scalars(statement))
 
 
-def tag_identifier_is_used(
+def find_tag_conflict(
     database_session: Session,
     field_name: str,
-    values: list[str],
+    indices: dict[str, int],
     destination_client_id: int | None,
-) -> bool:
-    if not values:
-        return False
+) -> int | None:
+    if not indices:
+        return None
 
+    # Las direcciones de la copia y de la base de datos deben estar normalizadas.
     if field_name == "mac":
-        identifier_column = Tag.mac
+        column = Tag.mac
     else:
-        identifier_column = Tag.ip
+        column = Tag.ip
 
-    statement = select(Tag.id).where(identifier_column.in_(values))
-
+    statement = select(column).where(column.in_(indices.keys()))
     if destination_client_id is not None:
+        # La restauración sustituye el conjunto completo de dispositivos del cliente.
         statement = statement.where(Tag.client_id != destination_client_id)
 
-    # Una sola coincidencia basta para detectar el conflicto.
-    statement = statement.limit(1)
-    found_tag_id = database_session.scalar(statement)
+    address = database_session.scalar(statement.limit(1))
+    if address is None:
+        return None
 
-    return found_tag_id is not None
+    # MySQL puede ignorar las mayúsculas al comparar, pero el diccionario no.
+    if field_name == "mac":
+        return indices.get(address.upper())
+    return indices.get(address.lower())
 
 
 #Bloquea de manera exclusiva las filas de los dispositivos que coincidan con el id del cliente
