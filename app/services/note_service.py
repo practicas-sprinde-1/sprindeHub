@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.models.note import Note
 from app.repositories import note_repo
-from app.schemas.note_schema import NoteCreate, NoteUpdate
+from app.schemas.note_schema import NOTE_CONTENT_MAX_LENGTH, NoteCreate, NoteUpdate
 from app.security.models.log_model import ActionType, EntityType
 from app.security.models.user_model import User
 from app.security.services import log_service
@@ -106,9 +106,22 @@ def update_note(
 ) -> Note:
     note = get_note(db, note_id)
 
-    updates = data.model_dump(
-        exclude_unset=True
-    )
+    updates = data.model_dump(exclude_unset=True)
+
+    content = updates.get("content")
+    if (
+        content is not None
+        and content != note.content
+        and len(content) > NOTE_CONTENT_MAX_LENGTH
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                "El contenido nuevo de la nota admite como máximo "
+                f"{NOTE_CONTENT_MAX_LENGTH} caracteres."
+            ),
+        )
+
     if "project_id" in updates:
         project_service.get_active_project(db, updates["project_id"])
 

@@ -22,6 +22,7 @@ from app.repositories import (
     user_favorite_project_repo,
 )
 from app.schemas.project_schema import (
+    PROJECT_DESCRIPTION_MAX_LENGTH,
     PaginatedProjectTableRead,
     ProjectCreate,
     ProjectFullCreate,
@@ -370,11 +371,25 @@ def update_project(
     project = get_project(db, project_id, current_user.id)
     updates = data.model_dump(exclude_unset=True)
 
+    description = updates.get("description")
+    if (
+        description is not None
+        and description != project.description
+        and len(description) > PROJECT_DESCRIPTION_MAX_LENGTH
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                "La nueva descripción del proyecto admite como máximo "
+                f"{PROJECT_DESCRIPTION_MAX_LENGTH} caracteres."
+            ),
+        )
+
     if updates.get("client_id") is not None:
         client_service.get_active_client(db, updates["client_id"])
 
     if updates.get("name") is not None:
-        _check_name_is_available(db,updates["name"],project)
+        _check_name_is_available(db, updates["name"], project)
 
     for field, value in updates.items():
         setattr(project, field, value)
