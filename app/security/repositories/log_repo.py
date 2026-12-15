@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import date
+from datetime import datetime
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -105,17 +105,17 @@ def find_actor_usernames(db: Session) -> list[str]:
 def _apply_list_filters(
         db: Session,
         statement: Select,
-        start_date: date | None,
-        end_before: date | None,
+        start_datetime_utc: datetime | None,
+        end_datetime_utc: datetime | None,
         action: ActionType | None,
         username: str | None,
         affected_entity: EntityType | None,
         search: str | None,
 ) -> Select:
-    if start_date is not None:
-        statement = statement.where(Log.created_at >= start_date)
-    if end_before is not None:
-        statement = statement.where(Log.created_at < end_before)
+    if start_datetime_utc is not None:
+        statement = statement.where(Log.created_at >= start_datetime_utc)
+    if end_datetime_utc is not None:
+        statement = statement.where(Log.created_at < end_datetime_utc)
     if action is not None:
         statement = statement.where(Log.action == action)
     if affected_entity is not None:
@@ -144,8 +144,8 @@ def _find_all(
         db: Session,
         offset: int,
         limit: int,
-        start_date: date | None,
-        end_before: date | None,
+        start_datetime_utc: datetime | None,
+        end_datetime_utc: datetime | None,
         action: ActionType | None,
         username: str | None,
         affected_entity: EntityType | None,
@@ -155,8 +155,8 @@ def _find_all(
     total_statement = _apply_list_filters(
         db,
         total_statement,
-        start_date=start_date,
-        end_before=end_before,
+        start_datetime_utc=start_datetime_utc,
+        end_datetime_utc=end_datetime_utc,
         action=action,
         username=username,
         affected_entity=affected_entity,
@@ -170,8 +170,8 @@ def _find_all(
         statement = _apply_list_filters(
             db,
             statement,
-            start_date=start_date,
-            end_before=end_before,
+            start_datetime_utc=start_datetime_utc,
+            end_datetime_utc=end_datetime_utc,
             action=action,
             username=username,
             affected_entity=affected_entity,
@@ -199,8 +199,8 @@ def find_all(
         offset: int = 0,
         limit: int = 20,
         search: str | None = None,
-        start_date: date | None = None,
-        end_before: date | None = None,
+        start_datetime_utc: datetime | None = None,
+        end_datetime_utc: datetime | None = None,
         action: ActionType | None = None,
         username: str | None = None,
         affected_entity: EntityType | None = None,
@@ -209,8 +209,8 @@ def find_all(
         db,
         offset=offset,
         limit=limit,
-        start_date=start_date,
-        end_before=end_before,
+        start_datetime_utc=start_datetime_utc,
+        end_datetime_utc=end_datetime_utc,
         action=action,
         username=username,
         affected_entity=affected_entity,
