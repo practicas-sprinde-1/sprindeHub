@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.models.environment import EnvironmentType
 from app.models.repository import RepositoryType
@@ -39,7 +39,7 @@ class ProjectCreate(ProjectBase):
 
 
 class ProjectUpdate(BaseModel):
-    name: ProjectName | None = None
+    name: ProjectName = Field(default=None)
 
     description: str | None = Field(
         default=None,
@@ -51,13 +51,6 @@ class ProjectUpdate(BaseModel):
     client_id: int | None = Field(
         default=None,
     )
-
-    @field_validator("name")
-    @classmethod
-    def validate_name(cls, value: str | None) -> str:
-        if value is None:
-            raise ValueError("El nombre no puede ser nulo.")
-        return value
 
 
 class ProjectRead(ProjectBase):

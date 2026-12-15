@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.utils.text_types import NonBlankText
 
@@ -26,25 +26,15 @@ class NoteCreate(NoteBase):
 
 
 class NoteUpdate(BaseModel):
-    description: NoteDescription | None = None
-    project_id: int | None = Field(
-        default=None,
-        gt=0
-    )
-    content: NonBlankText | None = Field(
+    description: NoteDescription = Field(default=None)
+    project_id: int = Field(default=None, gt=0)
+    content: NonBlankText = Field(
         default=None,
         description=(
             f"Máximo {NOTE_CONTENT_MAX_LENGTH} caracteres "
             "salvo que se reenvíe el contenido original sin cambios."
         ),
     )
-
-    @field_validator("description", "project_id", "content")
-    @classmethod
-    def validate_required_fields(cls, value: str | int | None) -> str | int:
-        if value is None:
-            raise ValueError("El campo no puede ser nulo.")
-        return value
 
 
 class NoteRead(NoteBase):

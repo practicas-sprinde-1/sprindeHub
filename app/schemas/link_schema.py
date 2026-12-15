@@ -26,11 +26,8 @@ class LinkCreate(LinkBase):
 
 class LinkUpdate(BaseModel):
     url: HttpUrlString = Field(default=None)
-    project_id: int | None = Field(
-        default=None,
-        gt=0
-    )
-    title: LinkTitle | None = None
+    project_id: int = Field(default=None, gt=0)
+    title: LinkTitle = Field(default=None)
 
 
 class LinkRead(LinkBase):

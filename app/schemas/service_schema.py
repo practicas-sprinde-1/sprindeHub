@@ -21,11 +21,8 @@ class ServiceCreate(ServiceBase):
 
 
 class ServiceUpdate(BaseModel):
-    name: ServiceName | None = None
-    project_id: int | None = Field(
-        default=None,
-        gt=0
-    )
+    name: ServiceName = Field(default=None)
+    project_id: int = Field(default=None, gt=0)
 
 
 class ServiceRead(ServiceBase):

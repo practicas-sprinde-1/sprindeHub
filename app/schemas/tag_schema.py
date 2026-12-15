@@ -50,9 +50,9 @@ class TagCreate(TagBase):
 
 
 class TagUpdate(BaseModel):
-    tag_type: TagType | None = None
-    brand: TagBrand | None = None
-    model: TagModel | None = None
+    tag_type: TagType = Field(default=None)
+    brand: TagBrand = Field(default=None)
+    model: TagModel = Field(default=None)
     mac: MacAddress | None = None
     ip: IpAddress | None = None
 

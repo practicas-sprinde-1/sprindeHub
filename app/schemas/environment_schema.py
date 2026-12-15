@@ -15,14 +15,9 @@ class EnvironmentCreate(EnvironmentBase):
 
 
 class EnvironmentUpdate(BaseModel):
-    type: EnvironmentType | None = Field(
-        default=None
-    )
+    type: EnvironmentType = Field(default=None)
     url: HttpUrlString = Field(default=None)
-    project_id: int | None = Field(
-        default=None,
-        gt=0
-    )
+    project_id: int = Field(default=None, gt=0)
 
 
 class EnvironmentRead(EnvironmentBase):

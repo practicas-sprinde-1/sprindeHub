@@ -35,14 +35,14 @@ class ClientCreate(ClientBase):
 
 
 class ClientUpdate(BaseModel):
-    name: ClientName | None = None
+    name: ClientName = Field(default=None)
 
     cif: str | None = Field(
         default=None,
         max_length=120
     )
 
-    phone: ClientPhone | None = None
+    phone: ClientPhone = Field(default=None)
 
 
 class ClientRead(ClientBase):

@@ -15,14 +15,9 @@ class RepositoryCreate(RepositoryBase):
 
 
 class RepositoryUpdate(BaseModel):
-    type: RepositoryType | None = Field(
-        default=None
-    )
+    type: RepositoryType = Field(default=None)
     url: HttpUrlString = Field(default=None)
-    project_id: int | None = Field(
-        default=None,
-        gt=0
-    )
+    project_id: int = Field(default=None, gt=0)
 
 
 class RepositoryRead(RepositoryBase):

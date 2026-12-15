@@ -27,12 +27,9 @@ class CommandCreate(CommandBase):
 
 
 class CommandUpdate(BaseModel):
-    name: CommandText | None = None
-    project_id: int | None = Field(
-        default=None,
-        gt=0
-    )
-    instruction: CommandText | None = None
+    name: CommandText = Field(default=None)
+    project_id: int = Field(default=None, gt=0)
+    instruction: CommandText = Field(default=None)
 
 
 class CommandRead(CommandBase):
