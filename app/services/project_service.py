@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.command import Command
@@ -469,6 +470,8 @@ def create_full_project(
         data: ProjectFullCreate,
         current_user: User,
 ) -> Project:
+    _check_name_is_available(db, data.name)
+
     try:
         client_id = _find_or_create_client(db, data, current_user)
 
@@ -490,6 +493,14 @@ def create_full_project(
         )
 
         return _commit_and_refresh_project(db, project)
+    except IntegrityError:
+        db.rollback()
+        if project_repo.find_by_name(db, data.name) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Nombre ya registrado.",
+            )
+        raise
     except Exception:
         db.rollback()
         raise
