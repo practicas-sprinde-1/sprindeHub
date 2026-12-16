@@ -4,7 +4,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictInt
 
 from app.models.environment import EnvironmentType
 from app.models.repository import RepositoryType
-from app.schemas.client_schema import ClientCreate
+from app.schemas.client_schema import ClientCif, ClientCreate
 from app.schemas.note_schema import NoteDescription
 from app.schemas.project_schema import (
     CommandInProjectCreate,
@@ -52,7 +52,7 @@ class BackupRecord(BaseModel):
 
 class BackupClientDetails(ClientCreate, BackupRecord):
     # La copia exige la clave cif incluso si su valor es null.
-    cif: str | None = Field(max_length=120)
+    cif: ClientCif
     is_active: bool
 
 
