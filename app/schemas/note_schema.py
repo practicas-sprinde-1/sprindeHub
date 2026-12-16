@@ -1,4 +1,13 @@
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.utils.text_types import NonBlankText
+
+
+NOTE_CONTENT_MAX_LENGTH = 6000
+NoteDescription = Annotated[NonBlankText, Field(min_length=1, max_length=255)]
+NoteContent = Annotated[NonBlankText, Field(min_length=1, max_length=NOTE_CONTENT_MAX_LENGTH)]
 
 
 class NoteBase(BaseModel):
@@ -8,30 +17,23 @@ class NoteBase(BaseModel):
     )
     project_id: int = Field(gt=0)
 
-    content: str = Field(
-        min_length=1,
-        max_length=5000,
-    )
+    content: str = Field(min_length=1)
 
 
 class NoteCreate(NoteBase):
-    pass
+    description: NoteDescription
+    content: NoteContent
 
 
 class NoteUpdate(BaseModel):
-    description: str | None = Field(
+    description: NoteDescription = Field(default=None)
+    project_id: int = Field(default=None, gt=0)
+    content: NonBlankText = Field(
         default=None,
-        min_length=1,
-        max_length=255,
-    )
-    project_id: int | None = Field(
-        default=None,
-        gt=0
-    )
-    content: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=5000,
+        description=(
+            f"Máximo {NOTE_CONTENT_MAX_LENGTH} caracteres "
+            "salvo que se reenvíe el contenido original sin cambios."
+        ),
     )
 
 

@@ -194,6 +194,7 @@ def find_all(
     search: str | None = None,
     favorite_user_id: int | None = None,
     only_favorites: bool = False,
+    access_user_id: int | None = None,
 ) -> PaginatedProjectTableRead:
     #project_filter = [OPCION A] if [CONDICION] else [OPCION B]
     project_filter = (
@@ -212,6 +213,7 @@ def find_all(
         limit=limit,
         search=search,
         favorite_user_id=favorite_user_id,
+        access_user_id=access_user_id,
     )
 
 

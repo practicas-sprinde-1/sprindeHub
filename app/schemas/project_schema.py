@@ -1,15 +1,25 @@
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.models.environment import EnvironmentType
 from app.models.repository import RepositoryType
 from app.schemas.client_schema import ClientRead, ClientCreate
-from app.schemas.command_schema import CommandRead
+from app.schemas.command_schema import CommandRead, CommandText
 from app.schemas.domain_schema import DomainRead
 from app.schemas.environment_schema import EnvironmentRead
-from app.schemas.link_schema import LinkRead
-from app.schemas.note_schema import NoteRead
+from app.schemas.link_schema import LinkRead, LinkTitle
+from app.schemas.note_schema import NoteContent, NoteDescription, NoteRead
 from app.schemas.repository_schema import RepositoryRead
-from app.schemas.service_schema import ServiceRead
+from app.schemas.service_schema import ServiceName, ServiceRead
+from app.utils.url_types import HttpUrlString
+
+
+PROJECT_DESCRIPTION_MAX_LENGTH = 500
+ProjectName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
+]
 
 
 class ProjectBase(BaseModel):
@@ -18,28 +28,25 @@ class ProjectBase(BaseModel):
         max_length=120,
     )
 
-    description: str | None = Field(
-        default=None,
-        max_length=500
-    )
+    description: str | None = None
 
     client_id: int | None = Field(default=None, gt=0)
 
 
 class ProjectCreate(ProjectBase):
-    pass
+    name: ProjectName
+    description: str | None = Field(default=None, max_length=PROJECT_DESCRIPTION_MAX_LENGTH)
 
 
 class ProjectUpdate(BaseModel):
-    name: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=120
-    )
+    name: ProjectName = Field(default=None)
 
     description: str | None = Field(
         default=None,
-        max_length=500
+        description=(
+            f"Máximo {PROJECT_DESCRIPTION_MAX_LENGTH} caracteres "
+            "salvo que se reenvíe la descripción original sin cambios."
+        ),
     )
     client_id: int | None = Field(
         default=None,
@@ -138,72 +145,38 @@ class ProjectDetailRead(ProjectRead):
 
 class EnvironmentInProjectCreate(BaseModel):
     type: EnvironmentType
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://",
-    )
+    url: HttpUrlString
 
 
 class RepositoryInProjectCreate(BaseModel):
     type: RepositoryType
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://",
-    )
+    url: HttpUrlString
 
 
 class ServiceInProjectCreate(BaseModel):
-    name: str = Field(
-        min_length=1,
-        max_length=255,
-    )
+    name: ServiceName
 
 
 class DomainInProjectCreate(BaseModel):
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://",
-    )
+    url: HttpUrlString
 
 
 class CommandInProjectCreate(BaseModel):
-    name: str = Field(
-        min_length=1,
-        max_length=255,
-    )
-    instruction: str = Field(
-        min_length=1,
-        max_length=255,
-    )
+    name: CommandText
+    instruction: CommandText
 
 
 class LinkInProjectCreate(BaseModel):
-    title: str = Field(
-        min_length=1,
-        max_length=255,
-    )
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://",
-    )
+    title: LinkTitle
+    url: HttpUrlString
 
 
 class NoteInProjectCreate(BaseModel):
-    description: str = Field(
-        min_length=1,
-        max_length=255,
-    )
-    content: str = Field(
-        min_length=1,
-        max_length=5000,
-    )
+    description: NoteDescription
+    content: NoteContent
 
 
-class ProjectFullCreate(ProjectBase):
+class ProjectFullCreate(ProjectCreate):
     is_active: bool = True
 
     client_id: int | None = None

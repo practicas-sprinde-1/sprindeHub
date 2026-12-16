@@ -1,59 +1,13 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone as datetime_timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models.client import Client
-from app.models.tag import Tag
-from app.models.command import Command
-from app.models.domain import Domain
-from app.models.environment import Environment
-from app.models.link import Link
-from app.models.note import Note
-from app.models.project import Project
-from app.models.repository import Repository
-from app.models.service import Service
 from app.security.models.log_model import Log, ActionType, EntityType, utc_now_db
+from app.security.models.user_model import User
 from app.security.repositories import log_repo
 from app.security.schemas.log_schema import LogPage
-
-
-ENTITY_TEXT_VALUE = {
-    EntityType.CLIENT: (Client, "name"),
-    EntityType.TAG: (Tag, ("tag_type", "brand", "model", "mac", "ip")),
-    EntityType.COMMAND: (Command, "name"),
-    EntityType.DOMAIN: (Domain, "url"),
-    EntityType.ENVIRONMENT: (Environment, "url"),
-    EntityType.LINK: (Link, "title"),
-    EntityType.NOTE: (Note, "description"),
-    EntityType.PROJECT: (Project, "name"),
-    EntityType.REPOSITORY: (Repository, "url"),
-    EntityType.SERVICE: (Service, "name"),
-}
-
-
-def _get_entity_text(
-        db: Session,
-        entity_id: int,
-        entity_type: EntityType,
-) -> object:
-    #Desempaqueta la tupla del diccionario, entity_model = entidad y field_name = atributo
-    entity_model, field_names = ENTITY_TEXT_VALUE[entity_type]
-
-    #Evita que se borre la entidad sin antes haber guardado su valor
-    with db.no_autoflush:
-        entity = db.get(entity_model, entity_id)
-
-    if entity is None:
-        return ""
-    #Usa "" para evitar que salte error en caso de poner un campo/atributo que no existe y devuelva "".
-    if isinstance(field_names, tuple):
-        return " ".join(
-            str(value) for field in field_names
-            if (value := getattr(entity, field, None)) is not None
-        )
-    return getattr(entity, field_names, "")
-
 
 
 def _format_for_search(
@@ -87,6 +41,32 @@ def get_logs(
     return log_repo.find_all_list(db, offset, limit, search)
 
 
+def get_log_authors(db: Session) -> list[str]:
+    return log_repo.find_actor_usernames(db)
+
+
+def _parse_timezone(timezone_name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Zona horaria inválida. Usa un identificador IANA como Europe/Madrid o UTC.",
+        ) from exc
+
+
+def _local_midnight_to_utc(local_date: date, zone: ZoneInfo) -> datetime:
+    local_midnight = datetime.combine(local_date, time.min, tzinfo=zone)
+
+    # Con un desfase positivo, la primera medianoche del año 1 caería en el año 0 en UTC.
+    if local_date == date.min and local_midnight.utcoffset() > timedelta(0):
+        return datetime.min
+
+    midnight_utc = local_midnight.astimezone(datetime_timezone.utc)
+    # Log.created_at se guarda en UTC sin información de zona horaria.
+    return midnight_utc.replace(tzinfo=None)
+
+
 def get_logs_page(
         db: Session,
         *,
@@ -94,6 +74,7 @@ def get_logs_page(
         limit: int,
         start_date: date | None = None,
         end_date: date | None = None,
+        timezone: str = "UTC",
         action: ActionType | None = None,
         username: str | None = None,
         affected_entity: EntityType | None = None,
@@ -106,16 +87,24 @@ def get_logs_page(
                 detail="start_date debe ser anterior o igual a end_date.",
             )
 
-    end_before = None
+    zone = _parse_timezone(timezone)
+
+    start_datetime_utc = None
+    if start_date is not None:
+        start_datetime_utc = _local_midnight_to_utc(start_date, zone)
+
+    end_datetime_utc = None
     if end_date is not None and end_date < date.max:
-        end_before = end_date + timedelta(days=1)
+        # El día local puede durar 23 o 25 horas al cambiar de horario.
+        next_local_date = end_date + timedelta(days=1)
+        end_datetime_utc = _local_midnight_to_utc(next_local_date, zone)
 
     return log_repo.find_all(
         db,
         offset=offset,
         limit=limit,
-        start_date=start_date,
-        end_before=end_before,
+        start_datetime_utc=start_datetime_utc,
+        end_datetime_utc=end_datetime_utc,
         action=action,
         username=username,
         affected_entity=affected_entity,
@@ -150,8 +139,11 @@ def register_log(
         affected_entity: EntityType,
 
 ) -> Log:
+    with db.no_autoflush:
+        username = db.get_one(User, user_id).username
+
     created_at = utc_now_db()
-    entity_value = _get_entity_text(
+    entity_value = log_repo.find_entity_text(
         db,
         affected_entity_id,
         affected_entity,
@@ -165,6 +157,7 @@ def register_log(
 
     log = Log(
         user_id=user_id,
+        username=username,
         action=action,
         affected_entity=affected_entity,
         affected_entity_id=affected_entity_id,

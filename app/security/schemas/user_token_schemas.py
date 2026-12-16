@@ -1,6 +1,14 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 from app.security.models.user_model import RoleType
+
+
+Username = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=64),
+]
 
 
 class Token(BaseModel):
@@ -34,10 +42,7 @@ class UserRegister(BaseModel):
         min_length=1,
         max_length=120
     )
-    username: str = Field(
-        min_length=1,
-        max_length=120
-    )
+    username: Username
     password: str = Field(
         min_length=10,
         max_length=120
@@ -55,11 +60,7 @@ class UserSelfUpdate(BaseModel):
         min_length=1,
         max_length=120
     )
-    username: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=120
-    )
+    username: Username | None = None
 
 
 class AdminUserUpdate(UserSelfUpdate):
@@ -69,6 +70,8 @@ class AdminUserUpdate(UserSelfUpdate):
     is_active: bool | None = Field(
         default=None
     )
+    add_client_ids: list[int] | None = None
+    remove_client_ids: list[int] | None = None
 
 
 class UserRead(BaseModel):

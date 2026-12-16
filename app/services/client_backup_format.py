@@ -87,34 +87,72 @@ class _CsvRecord:
     collection_counts_text: str
 
 
+def _validation_message(error: dict) -> str:
+    error_type = error["type"]
+    value = error.get("input")
+    blank_text = isinstance(value, str) and not value.strip()
+
+    if error_type in {"missing", "string_too_short"} or (error_type == "value_error" and blank_text):
+        field = error["loc"][-1]
+        messages = {
+            "brand": "La marca del dispositivo es obligatoria.",
+            "model": "El modelo del dispositivo es obligatorio.",
+            "tag_type": "El tipo de dispositivo es obligatorio.",
+            "description": "El título de la nota es obligatorio.",
+            "content": "El contenido de la nota es obligatorio.",
+        }
+        return messages.get(field, "El campo es obligatorio.")
+
+    if error_type in {"string_too_long", "too_long"}:
+        max_length = error["ctx"]["max_length"]
+        return f"El campo admite como máximo {max_length} caracteres."
+
+    return error["msg"].removeprefix("Value error, ")
+
+
+def validation_location(path: tuple) -> str:
+    """Convierte la ruta de Pydantic en texto, por ejemplo projects.0.notes.1.content."""
+    return ".".join(str(part) for part in path)
+
+
 def _validate_backup_model(backup_data: Any) -> ClientBackup:
     try:
-        return ClientBackup.model_validate(backup_data)
-
+        backup = ClientBackup.model_validate(backup_data)
     except ValidationError as validation_error:
-        errors = validation_error.errors(include_url=False)
-
-        first_error = errors[0]
-        message = first_error["msg"]
-        field_path = first_error["loc"]
-
-        # Convierte cada parte de la ruta a texto. Por ejemplo, 0 pasa a "0".
-        path_parts: list[str] = []
-        for part in field_path:
-            path_parts.append(str(part))
-
-        # Une las partes para obtener algo como projects.0.notes.1.content.
-        path_text = ".".join(path_parts)
-        error_location = None
-        if path_text != "":
-            error_location = path_text
-
-        backup_error = _make_backup_format_error(message, location=error_location)
+        first_error = validation_error.errors(include_url=False)[0]
+        message = _validation_message(first_error)
+        location = validation_location(first_error["loc"])
+        backup_error = _make_backup_format_error(message, location=location or None)
         for detail_name in ("input", "ctx"):
             if detail_name in first_error:
                 backup_error.validation_details[detail_name] = first_error[detail_name]
 
         raise backup_error from validation_error
+
+    check_unique_identifiers(backup)
+    return backup
+
+
+def check_unique_identifiers(backup: ClientBackup) -> None:
+    _check_unique_field(backup.tags, "tags", "mac")
+    _check_unique_field(backup.tags, "tags", "ip")
+    _check_unique_field(backup.projects, "projects", "name")
+
+
+def _check_unique_field(records: Iterable[BackupRecord], collection: str, field: str) -> None:
+    seen = set()
+    for index, record in enumerate(records):
+        value = getattr(record, field)
+        if value is None:
+            continue
+
+        if value in seen:
+            raise _make_backup_format_error(
+                "Este valor está repetido en la copia.",
+                code="conflict",
+                location=f"{collection}.{index}.{field}",
+            )
+        seen.add(value)
 
 
 def to_json(backup: ClientBackup) -> bytes:
@@ -493,7 +531,7 @@ def _create_client_backup_from_csv_records(
         if record.entity == "client":
             client_records.append(record)
 
-    client_error_message = "La copia debe contener un único cliente."
+    client_error_message = "La copia debe contener un único cliente sin padre."
     if len(client_records) != 1:
         raise _make_backup_format_error(client_error_message)
 

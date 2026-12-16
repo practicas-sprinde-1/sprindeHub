@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from enum import Enum
 
-from sqlalchemy import Enum as SqlEnum, DateTime, ForeignKey, String
+from sqlalchemy import Enum as SqlEnum, DateTime, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base_class import Base
@@ -32,16 +32,16 @@ class EntityType(str, Enum):
 
 class Log(Base):
     __tablename__ = "logs"
+    __table_args__ = (Index("user_id", "user_id"),)
 
     id: Mapped[int] = mapped_column(
         primary_key=True,
         autoincrement=True,
     )
 
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id"),
-        nullable=False,
-    )
+    # El identificador del autor se conserva después de eliminar su cuenta.
+    user_id: Mapped[int] = mapped_column(nullable=False)
+    username: Mapped[str | None] = mapped_column(String(64))
     action: Mapped[ActionType] = mapped_column(
         SqlEnum(ActionType, name="action_type"),
         nullable=False

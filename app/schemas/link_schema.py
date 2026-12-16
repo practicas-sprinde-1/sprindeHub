@@ -1,12 +1,16 @@
+from typing import Annotated
+
 from pydantic import BaseModel, Field, ConfigDict
+
+from app.utils.text_types import NonBlankText
+from app.utils.url_types import HttpUrlString
+
+
+LinkTitle = Annotated[NonBlankText, Field(min_length=1, max_length=255)]
 
 
 class LinkBase(BaseModel):
-    url: str = Field(
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://"
-    )
+    url: str
     project_id: int = Field(gt=0)
 
     title: str = Field(
@@ -16,25 +20,14 @@ class LinkBase(BaseModel):
 
 
 class LinkCreate(LinkBase):
-    pass
+    url: HttpUrlString
+    title: LinkTitle
 
 
 class LinkUpdate(BaseModel):
-    url: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=255,
-        pattern=r"^https?://"
-    )
-    project_id: int | None = Field(
-        default=None,
-        gt=0
-    )
-    title: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=255,
-    )
+    url: HttpUrlString = Field(default=None)
+    project_id: int = Field(default=None, gt=0)
+    title: LinkTitle = Field(default=None)
 
 
 class LinkRead(LinkBase):

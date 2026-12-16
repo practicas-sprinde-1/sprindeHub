@@ -2,8 +2,9 @@ import jwt
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.security.models.user_model import User
-from app.security.repositories import user_repo
+from app.security.models.user_client_model import UserClient
+from app.security.models.user_model import RoleType, User
+from app.security.repositories import user_client_repo, user_repo
 from app.security.schemas.user_token_schemas import (
     AccessToken,
     AdminUserCreate,
@@ -85,7 +86,11 @@ def _get_validated_updates(
         data: AdminUserUpdate | UserSelfUpdate,
         user: User,
 ) -> dict[str, object]:
-    updates = data.model_dump(exclude_unset=True, exclude_none=True)
+    updates = data.model_dump(
+        exclude={"add_client_ids", "remove_client_ids"},
+        exclude_unset=True,
+        exclude_none=True,
+    )
 
     if "email" in updates:
         _check_email_is_available(db, str(updates["email"]), user)
@@ -100,14 +105,28 @@ def _apply_updates(user: User, updates: dict[str, object]) -> None:
         setattr(user, field, value)
 
 
-def get_user(db: Session, user_id: int) -> User:
-    user = user_repo.find_by_id(db, user_id)
+def _require_existing_user(user: User | None) -> User:
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Usuario no encontrado",
         )
     return user
+
+
+def get_user(db: Session, user_id: int, for_update: bool = False) -> User:
+    return _require_existing_user(user_repo.find_by_id(db, user_id, for_update=for_update))
+
+
+def _require_other_active_admin(user: User, active_admin_ids: set[int]) -> None:
+    is_active_admin = user.role == RoleType.ADMIN and user.is_active
+    other_active_admin_ids = active_admin_ids.difference({user.id})
+
+    if is_active_admin and len(other_active_admin_ids) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Debe quedar al menos un administrador activo",
+        )
 
 
 def get_users_by_id_client(
@@ -183,9 +202,7 @@ def restore_user(db: Session, user_id: int) -> User:
 
 
 def inactive_user(db: Session, user_id: int) -> User:
-    user = get_user(db, user_id)
-    user.is_active = False
-    return user_repo.save(db, user)
+    return admin_update_user(db, user_id, AdminUserUpdate(is_active=False))
 
 
 def get_active_user(db: Session, user_id: int) -> User:
@@ -214,6 +231,12 @@ def change_password(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Contraseña actual incorrecta",
+        )
+
+    if data.new_password == data.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña nueva debe ser distinta de la actual",
         )
 
     user.password_hash = hash_password(data.new_password)
@@ -245,11 +268,47 @@ def admin_update_user(
         user_id: int,
         data: AdminUserUpdate,
 ) -> User:
-    user = get_user(db, user_id)
-    _apply_updates(user, _get_validated_updates(db, data, user))
-    return user_repo.save(db, user)
+    try:
+        active_admin_ids = user_repo.find_active_admin_ids_for_update(db)
+        user = get_user(db, user_id, for_update=True)
+        removes_admin_access = (
+            (data.role is not None and data.role != RoleType.ADMIN)
+            or data.is_active is False
+        )
+        if removes_admin_access:
+            _require_other_active_admin(user, active_admin_ids)
+
+        _apply_updates(user, _get_validated_updates(db, data, user))
+        _update_user_client_access(db, user_id, data)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return user
+
+
+def _update_user_client_access(db: Session, user_id: int, data: AdminUserUpdate) -> None:
+    add_ids = set(data.add_client_ids or [])
+    remove_ids = set(data.remove_client_ids or [])
+    if add_ids & remove_ids:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="No se puede añadir y quitar el acceso al mismo cliente.",
+        )
+
+    for client_id in sorted(add_ids | remove_ids):
+        client_service.get_client(db, client_id, for_share=True)
+        # La lectura con bloqueo ve los cambios confirmados después de autenticar la petición.
+        access = user_client_repo.find_by_ids(db, user_id, client_id, for_update=True)
+        if client_id in add_ids and access is None:
+            user_client_repo.save(db, UserClient(user_id=user_id, client_id=client_id))
+        if client_id in remove_ids and access is not None:
+            user_client_repo.delete(db, access)
 
 
 def admin_delete_user(db: Session, user_id: int) -> None:
-    user = get_user(db, user_id)
-    return user_repo.delete(db, user)
+    active_admin_ids = user_repo.find_active_admin_ids_for_update(db)
+    user = _require_existing_user(user_repo.find_by_id(db, user_id, for_update=True))
+    _require_other_active_admin(user, active_admin_ids)
+    user_repo.delete(db, user)

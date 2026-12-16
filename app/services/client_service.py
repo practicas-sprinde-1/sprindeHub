@@ -1,4 +1,7 @@
+import re
+
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.client import Client
@@ -13,6 +16,12 @@ from app.schemas.client_schema import (
 from app.security.models.log_model import ActionType, EntityType
 from app.security.models.user_model import User
 from app.security.services import log_service
+
+
+_DUPLICATE_CLIENT_DETAILS = {
+    "name": "Ya existe un cliente con ese nombre",
+    "phone": "Ya existe un cliente con ese telefono",
+}
 
 
 def _register_client_log(
@@ -69,8 +78,9 @@ def _validate_unique_name(
 
     raise HTTPException(
         status_code=status.HTTP_409_CONFLICT,
-        detail="Ya existe un cliente con ese nombre",
+        detail=_DUPLICATE_CLIENT_DETAILS["name"],
     )
+
 
 def _validate_unique_phone(
     db: Session,
@@ -86,20 +96,16 @@ def _validate_unique_phone(
 
     raise HTTPException(
         status_code=status.HTTP_409_CONFLICT,
-        detail="Ya existe un cliente con ese telefono",
+        detail=_DUPLICATE_CLIENT_DETAILS["phone"],
     )
 
 
-
-def _normalize_and_validate_cif(
+def validate_unique_cif(
     db: Session,
     client: Client,
-    cif: str,
+    cif: str | None,
 ) -> None:
-    if cif == "":
-        cif = None
-
-    if cif is None:
+    if not cif:
         return
 
     existing_client = client_repo.find_by_cif(db, cif)
@@ -107,7 +113,7 @@ def _normalize_and_validate_cif(
         return
     raise HTTPException(
         status_code=status.HTTP_409_CONFLICT,
-        detail="Ya existe un cliente con ese cif",
+        detail="Ya existe un cliente con ese CIF",
     )
 
 
@@ -137,8 +143,9 @@ def get_client(
     db: Session,
     client_id: int,
     favorite_user_id: int | None = None,
+    for_share: bool = False,
 ) -> Client:
-    client = client_repo.find_by_id(db, client_id)
+    client = client_repo.find_by_id(db, client_id, for_share=for_share)
     if client is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -223,22 +230,45 @@ def get_archived_clients_by_user(
     )
 
 
+def create_client_in_transaction(
+    db: Session,
+    data: ClientCreate,
+    user_id: int,
+) -> Client:
+    """Guarda el cliente y su registro de auditoría en la transacción del llamador."""
+    client = Client(name=data.name, cif=data.cif, phone=data.phone)
+    _validate_unique_phone(db, client, client.phone)
+    validate_unique_cif(db, client, client.cif)
+    _validate_unique_name(db, client, client.name)
+
+    try:
+        client_repo.save(db, client)
+    except IntegrityError as error:
+        args = error.orig.args
+        if len(args) >= 2 and args[0] == 1062:
+            key = re.search(r" for key '(?:clients\.)?(name|phone)'$", args[1])
+            if key:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=_DUPLICATE_CLIENT_DETAILS[key[1]],
+                ) from error
+        raise
+
+    _register_client_log(db, user_id, ActionType.CREATE, client.id)
+    return client
+
+
 def create_client(
     db: Session,
     data: ClientCreate,
     current_user: User,
 ) -> Client:
-    client = Client(name=data.name, cif=data.cif, phone=data.phone)
-    _validate_unique_phone(db,client,client.phone)
-    _normalize_and_validate_cif(db,client,client.cif)
-    _validate_unique_name(db, client, client.name)
-
-    return _save_client_with_log(
-        db,
-        client,
-        current_user.id,
-        ActionType.CREATE,
-    )
+    try:
+        client = create_client_in_transaction(db, data, current_user.id)
+        return _commit_and_refresh_client(db, client)
+    except Exception:
+        db.rollback()
+        raise
 
 
 def update_client(
@@ -250,7 +280,7 @@ def update_client(
     client = get_client(db, client_id, current_user.id)
     _validate_unique_name(db, client, data.name)
     _validate_unique_phone(db, client, data.phone)
-    _normalize_and_validate_cif(db, client, data.cif)
+    validate_unique_cif(db, client, data.cif)
     _apply_client_updates(client, data)
 
     return _save_client_with_log(

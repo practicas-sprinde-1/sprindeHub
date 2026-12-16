@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
 
 from app.security.models.user_client_model import UserClient
-from app.security.models.user_model import User
+from app.security.models.user_model import RoleType, User
 
 
 def _filter_by_search(
@@ -60,8 +60,21 @@ def find_all_inactive(
 def find_by_id(
         db: Session,
         user_id: int,
+        for_update: bool = False,
 ) -> User | None:
+    if for_update:
+        return db.get(User, user_id, populate_existing=True, with_for_update=True)
     return db.get(User, user_id)
+
+
+def find_active_admin_ids_for_update(db: Session) -> set[int]:
+    statement = (
+        select(User.id)
+        .where(User.role == RoleType.ADMIN, User.is_active.is_(True))
+        .order_by(User.id)
+        .with_for_update()
+    )
+    return set(db.scalars(statement))
 
 
 def find_by_email(

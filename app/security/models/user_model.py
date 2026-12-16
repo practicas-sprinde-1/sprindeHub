@@ -74,7 +74,11 @@ class User(Base):
         nullable=False,
     )
 
-    user_clients: Mapped[list["UserClient"]] = relationship(back_populates="user")
+    user_clients: Mapped[list["UserClient"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
     favorite_clients: Mapped[list["UserFavoriteClient"]] = relationship(
         back_populates="user",

@@ -239,22 +239,26 @@ def find_all_archived_by_user(
 def find_favorites_by_user(
         db: Session,
         user_id: int,
+        access_user_id: int | None,
         offset: int = 0,
         limit: int = 20,
-        search:str=None,
+        search: str | None = None,
 ) -> PaginatedClientRead:
     return _find_all(
         db,
         is_active=None,
         offset=offset,
         limit=limit,
+        user_id=access_user_id,
         search=search,
         favorite_user_id=user_id,
         only_favorites=True,
     )
 
 
-def find_by_id(db: Session, client_id: int) -> Client | None:
+def find_by_id(db: Session, client_id: int,for_share: bool = False) -> Client | None:
+    if for_share:
+        return db.get(Client, client_id, populate_existing=True, with_for_update={"read": True})
     return db.get(Client, client_id)
 
 

@@ -5,6 +5,7 @@ from app.models.user_favorite_client_model import UserFavoriteClient
 from app.repositories import user_favorite_client_repo, client_repo
 from app.schemas.client_schema import PaginatedClientRead
 from app.schemas.user_favorite_client_schema import UserFavoriteClientAccess
+from app.security.models.user_model import RoleType, User
 from app.security.services import user_service
 from app.services import client_service
 
@@ -24,11 +25,22 @@ def get_user_favorite_clients(
     return user_favorite_client_repo.find_all(db, offset, limit)
 
 
-def get_user_favorite_clients_by_user_id(
-        db: Session, user_id: int, offset: int, limit: int,search:str
+def get_favorite_clients_for_user(
+    db: Session,
+    current_user: User,
+    offset: int,
+    limit: int,
+    search: str | None,
 ) -> PaginatedClientRead:
-    user_service.get_user(db, user_id)
-    return client_repo.find_favorites_by_user(db, user_id, offset, limit,search)
+    access_user_id = None if current_user.role == RoleType.ADMIN else current_user.id
+    return client_repo.find_favorites_by_user(
+        db,
+        current_user.id,
+        access_user_id=access_user_id,
+        offset=offset,
+        limit=limit,
+        search=search,
+    )
 
 
 def get_user_favorite_clients_by_client_id(

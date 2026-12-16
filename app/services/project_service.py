@@ -1,7 +1,7 @@
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.client import Client
 from app.models.command import Command
 from app.models.domain import Domain
 from app.models.environment import Environment
@@ -12,7 +12,6 @@ from app.models.repository import Repository
 from app.models.service import Service
 from app.models.user_favorite_project_model import UserFavoriteProject
 from app.repositories import (
-    client_repo,
     command_repo,
     domain_repo,
     environment_repo,
@@ -24,6 +23,7 @@ from app.repositories import (
     user_favorite_project_repo,
 )
 from app.schemas.project_schema import (
+    PROJECT_DESCRIPTION_MAX_LENGTH,
     PaginatedProjectTableRead,
     ProjectCreate,
     ProjectFullCreate,
@@ -123,23 +123,10 @@ def _find_or_create_client(
     if data.client is None:
         return None
 
-    client = Client(
-        name=data.client.name,
-        cif=data.client.cif,
-        phone=data.client.phone,
-    )
-    client_repo.save(db, client)
+    client = client_service.create_client_in_transaction(db, data.client, current_user.id)
     user_client_repo.save(
         db,
         UserClient(user_id=current_user.id, client_id=client.id),
-    )
-
-    log_service.register_log(
-        db=db,
-        user_id=current_user.id,
-        action=ActionType.CREATE,
-        affected_entity=EntityType.CLIENT,
-        affected_entity_id=client.id,
     )
     return client.id
 
@@ -385,11 +372,25 @@ def update_project(
     project = get_project(db, project_id, current_user.id)
     updates = data.model_dump(exclude_unset=True)
 
+    description = updates.get("description")
+    if (
+        description is not None
+        and description != project.description
+        and len(description) > PROJECT_DESCRIPTION_MAX_LENGTH
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                "La nueva descripción del proyecto admite como máximo "
+                f"{PROJECT_DESCRIPTION_MAX_LENGTH} caracteres."
+            ),
+        )
+
     if updates.get("client_id") is not None:
         client_service.get_active_client(db, updates["client_id"])
 
     if updates.get("name") is not None:
-        _check_name_is_available(db,updates["name"],project)
+        _check_name_is_available(db, updates["name"], project)
 
     for field, value in updates.items():
         setattr(project, field, value)
@@ -469,6 +470,8 @@ def create_full_project(
         data: ProjectFullCreate,
         current_user: User,
 ) -> Project:
+    _check_name_is_available(db, data.name)
+
     try:
         client_id = _find_or_create_client(db, data, current_user)
 
@@ -490,6 +493,14 @@ def create_full_project(
         )
 
         return _commit_and_refresh_project(db, project)
+    except IntegrityError:
+        db.rollback()
+        if project_repo.find_by_name(db, data.name) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Nombre ya registrado.",
+            )
+        raise
     except Exception:
         db.rollback()
         raise

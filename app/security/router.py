@@ -47,7 +47,10 @@ SearchQuery = Annotated[str | None, Query(min_length=1, max_length=120)]
     response_model=UserRead,
     status_code=status.HTTP_201_CREATED,
 )
-def register(db: DbSession, data: UserRegister) -> User:
+def register(
+        db: DbSession,
+        _:AdminUser,
+        data: UserRegister) -> User:
     return user_service.create_user(db, data)
 
 
@@ -279,6 +282,7 @@ def get_logs_page(
     limit: LimitQuery = 20,
     start_date: LogDate | None = None,
     end_date: LogDate | None = None,
+    timezone: str = "UTC",
     action: ActionType | None = None,
     username: str | None = None,
     affected_entity: EntityType | None = None,
@@ -290,11 +294,21 @@ def get_logs_page(
         limit=limit,
         start_date=start_date,
         end_date=end_date,
+        timezone=timezone,
         action=action,
         username=username,
         affected_entity=affected_entity,
         search=search,
     )
+
+
+@router_admin.get(
+    "/logs/authors",
+    response_model=list[str],
+    status_code=status.HTTP_200_OK,
+)
+def get_log_authors(db: DbSession, _: AdminUser) -> list[str]:
+    return log_service.get_log_authors(db)
 
 
 @router_admin.get(

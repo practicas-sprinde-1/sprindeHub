@@ -56,12 +56,15 @@ def find_by_ids(
         db: Session,
         user_id: int,
         client_id: int,
+        for_update: bool = False,
 ) -> UserClient | None:
     statement = (
         select(UserClient)
         .where(UserClient.client_id == client_id, UserClient.user_id == user_id)
     )
 
+    if for_update:
+        statement = statement.with_for_update()
     return db.scalar(statement)
 
 

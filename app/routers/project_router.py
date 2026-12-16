@@ -19,6 +19,7 @@ from app.schemas.user_favorite_project_schema import UserFavoriteProjectAccess
 from app.security.dependencies import (
     check_client_access,
     get_active_current_user,
+    require_admin,
     require_client_access,
     require_modifier_role,
     require_project_access,
@@ -128,14 +129,10 @@ def list_favorite_projects(
     current_user: CurrentUser,
     offset: PaginationOffset = 0,
     limit: PaginationLimit = 20,
-    search : ProjectSearch= None,
+    search: ProjectSearch = None,
 ):
-    return user_favorite_project_service.get_user_favorite_projects_by_user_id(
-        db,
-        current_user.id,
-        offset,
-        limit,
-        search
+    return user_favorite_project_service.get_favorite_projects_for_user(
+        db, current_user, offset, limit, search
     )
 
 
@@ -201,7 +198,11 @@ def create_completed_project(
     data: ProjectFullCreate,
     current_user: CurrentWriter,
 ):
-    _validate_optional_client_access(db, current_user, data.client_id)
+    if data.client is not None:
+        require_admin(current_user)
+    else:
+        check_client_access(db, current_user, data.client_id)
+
     return project_service.create_full_project(db, data, current_user)
 
 
